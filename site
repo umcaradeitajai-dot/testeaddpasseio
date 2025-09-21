@@ -1,0 +1,277 @@
+<!-- Index.html — Google Apps Script (Web App)
+Pé na Patagônia · Gerenciador de Passeios
+- Layout responsivo
+- Spinner sem IDs duplicados
+- Handlers de erro (withFailureHandler)
+- Aviso se rodar fora do Apps Script
+Requer no Code.gs:
+  getTours() -> [{id,name,price,description}]
+  addNewTour(name, price, desc) -> id
+  editTour(id, price, desc) -> true/false
+  getCSV() -> "csv,text"
+-->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pé na Patagônia - Gerenciador de Passeios</title>
+  <style>
+    :root{
+      --bg:#f7f8fa; --ink:#222; --muted:#6b7280;
+      --primary:#2c3e50; --primary-2:#3b4f66; --border:#d1d5db;
+      --tab:#f1f1f1; --tab-active:#e2e8f0;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+    .header{background:var(--primary);padding:10px;text-align:center}
+    .header img{max-height:50px}
+    .wrap{max-width:980px;margin:0 auto;padding:12px}
+    .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+    .controls p{margin:0;color:var(--muted);font-size:.95rem}
+    .btn{appearance:none;border:1px solid var(--border);background:#fff;border-radius:8px;padding:10px 14px;cursor:pointer}
+    .btn:hover{background:#fafafa}
+    .btn.primary{background:var(--primary);color:#fff;border-color:transparent}
+    .btn.primary:hover{background:var(--primary-2)}
+    .tab{overflow:auto;border:1px solid var(--border);background:var(--tab);margin-top:12px;border-radius:10px}
+    .tab button{background:transparent;float:left;border:none;outline:none;cursor:pointer;padding:14px 16px;transition:.3s;border-right:1px solid var(--border)}
+    .tab button:hover{background:#eee}
+    .tab button.active{background:var(--tab-active);font-weight:700}
+    .tabcontent{display:none;padding:12px;border:1px solid var(--border);border-top:none;border-radius:0 0 10px 10px;background:#fff}
+    label{display:block;margin-top:10px;font-weight:700}
+    input[type="text"], textarea, select{
+      width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;margin-top:4px
+    }
+    textarea{min-height:320px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media (max-width:720px){ .row{grid-template-columns:1fr} }
+    .spinner{
+      display:inline-block;width:18px;height:18px;border:3px solid #e5e7eb;border-top-color:#3498db;border-radius:50%;animation:spin 1s linear infinite;margin-left:8px;vertical-align:middle
+    }
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .muted{color:var(--muted)}
+    .warn{display:none;margin-top:10px;padding:10px;border:1px dashed #f59e0b;background:#fff8e1;border-radius:8px;color:#8a6d3b}
+  </style>
+</head>
+<body>
+  <div class="header">
+    <!-- Logo embutido (mantido do seu arquivo). Troque por URL se preferir. -->
+    <img alt="Pé na Patagônia Logo"
+         src="data:image/png;base64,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" />
+  </div>
+
+  <div class="wrap">
+    <div id="envWarning" class="warn">
+      Este front-end usa <b>google.script.run</b>. Para funcionar, publique como <i>App da Web</i> no Google Apps Script.
+    </div>
+
+    <div class="controls">
+      <button class="btn" onclick="downloadCSV()">Baixar CSV</button>
+      <p class="muted">Última atualização: <span id="lastUpdate">Carregando...</span></p>
+      <button class="btn" onclick="updateDropdown()" id="btnRefresh">Atualizar Lista</button>
+    </div>
+
+    <div class="tab" role="tablist">
+      <button class="tablinks" onclick="openTab(event,'Add')" aria-controls="Add" aria-selected="true">Adicionar Novo</button>
+      <button class="tablinks" onclick="openTab(event,'Edit')" aria-controls="Edit">Editar Existente</button>
+    </div>
+
+    <div id="Add" class="tabcontent" role="tabpanel">
+      <h3>Adicionar Novo Passeio</h3>
+      <div class="row">
+        <div>
+          <label>Nome</label>
+          <input type="text" id="newName" placeholder="Ex.: Mini Trekking">
+        </div>
+        <div>
+          <label>Preço (formato #.###,##)</label>
+          <input type="text" id="newPrice" placeholder="Ex.: 125.000,00">
+        </div>
+      </div>
+      <label>Descrição</label>
+      <textarea id="newDesc" placeholder="Resumo do passeio, duração, o que inclui..."></textarea>
+      <div style="margin-top:10px">
+        <button class="btn primary" onclick="addTour()">
+          Salvar na Planilha <span id="addLoadingHolder"></span>
+        </button>
+      </div>
+    </div>
+
+    <div id="Edit" class="tabcontent" role="tabpanel">
+      <h3>Editar Passeio</h3>
+      <label>Selecionar Passeio</label>
+      <select id="tourSelect" onchange="loadTourData()">
+        <option value="">--Selecione--</option>
+      </select>
+      <div class="row">
+        <div>
+          <label>Preço</label>
+          <input type="text" id="editPrice" placeholder="Ex.: 125.000,00">
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button class="btn" onclick="saveEdit()">
+            Salvar Alterações <span id="editLoadingHolder"></span>
+          </button>
+        </div>
+      </div>
+      <label>Descrição</label>
+      <textarea id="editDesc" placeholder="Atualize a descrição do passeio..."></textarea>
+    </div>
+  </div>
+
+  <script>
+    // Estado
+    let tours = [];
+
+    // Tab UI
+    function openTab(evt, tabName) {
+      const contents = document.getElementsByClassName("tabcontent");
+      for (let i = 0; i < contents.length; i++) contents[i].style.display = "none";
+
+      const tabs = document.getElementsByClassName("tablinks");
+      for (let i = 0; i < tabs.length; i++) tabs[i].classList.remove("active");
+
+      document.getElementById(tabName).style.display = "block";
+      if (evt && evt.currentTarget) evt.currentTarget.classList.add("active");
+    }
+
+    // Spinners
+    function showSpinner(holderId){
+      const holder = document.getElementById(holderId);
+      if (!holder) return;
+      if (holder.querySelector('.spinner')) return;
+      const s = document.createElement('span');
+      s.className = 'spinner';
+      holder.appendChild(s);
+    }
+    function hideSpinner(holderId){
+      const holder = document.getElementById(holderId);
+      if (!holder) return;
+      const s = holder.querySelector('.spinner');
+      if (s) s.remove();
+    }
+
+    // Helpers
+    function nowStr(){ return new Date().toLocaleString(); }
+    function guardAppsScript(){
+      const ok = (typeof google !== 'undefined' && google.script && google.script.run);
+      if (!ok) document.getElementById('envWarning').style.display = 'block';
+      return ok;
+    }
+    function alertError(prefix, err){
+      const msg = (err && (err.message || err.toString())) || 'Erro desconhecido';
+      alert(prefix + ': ' + msg);
+      console.error(prefix, err);
+    }
+
+    // CRUD
+    function updateDropdown() {
+      if (!guardAppsScript()) return;
+      showSpinner('btnRefresh');
+      showSpinner('addLoadingHolder');
+      google.script.run
+        .withSuccessHandler(function(data){
+          tours = Array.isArray(data) ? data : [];
+          const select = document.getElementById('tourSelect');
+          select.innerHTML = '<option value="">--Selecione--</option>';
+          tours.forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t.id;
+            opt.text = t.name;
+            select.appendChild(opt);
+          });
+          document.getElementById('lastUpdate').innerText = nowStr();
+          hideSpinner('btnRefresh');
+          hideSpinner('addLoadingHolder');
+        })
+        .withFailureHandler(function(err){
+          hideSpinner('btnRefresh'); hideSpinner('addLoadingHolder');
+          alertError('Falha ao carregar lista', err);
+        })
+        .getTours();
+    }
+
+    function loadTourData() {
+      const id = document.getElementById('tourSelect').value;
+      const t = tours.find(x => String(x.id) === String(id));
+      if (!t) { document.getElementById('editPrice').value=''; document.getElementById('editDesc').value=''; return; }
+      document.getElementById('editPrice').value = t.price ?? '';
+      document.getElementById('editDesc').value  = t.description ?? '';
+    }
+
+    function addTour() {
+      if (!guardAppsScript()) return;
+      const name = document.getElementById('newName').value.trim();
+      const price = document.getElementById('newPrice').value.trim();
+      const desc = document.getElementById('newDesc').value.trim();
+      if (!name || !price) { alert('Informe ao menos Nome e Preço.'); return; }
+
+      showSpinner('addLoadingHolder');
+      google.script.run
+        .withSuccessHandler(function(id){
+          alert('Adicionado com ID: ' + id);
+          // limpa campos
+          document.getElementById('newName').value='';
+          document.getElementById('newPrice').value='';
+          document.getElementById('newDesc').value='';
+          updateDropdown();
+          hideSpinner('addLoadingHolder');
+        })
+        .withFailureHandler(function(err){
+          hideSpinner('addLoadingHolder');
+          alertError('Erro ao adicionar', err);
+        })
+        .addNewTour(name, price, desc);
+    }
+
+    function saveEdit() {
+      if (!guardAppsScript()) return;
+      const id = document.getElementById('tourSelect').value;
+      const price = document.getElementById('editPrice').value.trim();
+      const desc  = document.getElementById('editDesc').value.trim();
+      if (!id) { alert('Selecione um passeio.'); return; }
+
+      showSpinner('editLoadingHolder');
+      google.script.run
+        .withSuccessHandler(function(ok){
+          if (ok) { alert('Alterações salvas!'); updateDropdown(); }
+          else { alert('Erro ao salvar.'); }
+          hideSpinner('editLoadingHolder');
+        })
+        .withFailureHandler(function(err){
+          hideSpinner('editLoadingHolder');
+          alertError('Erro ao salvar', err);
+        })
+        .editTour(id, price, desc);
+    }
+
+    function downloadCSV() {
+      if (!guardAppsScript()) return;
+      google.script.run
+        .withSuccessHandler(function(csv){
+          const blob = new Blob([csv || ''], {type:'text/csv;charset=utf-8;'});
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = 'passeios.csv';
+          document.body.appendChild(a); a.click(); a.remove();
+          URL.revokeObjectURL(url);
+        })
+        .withFailureHandler(function(err){
+          alertError('Erro ao gerar CSV', err);
+        })
+        .getCSV();
+    }
+
+    // Boot
+    document.addEventListener('DOMContentLoaded', function(){
+      // Abre a primeira aba e carrega a lista
+      document.querySelectorAll('.tablinks')[0].click();
+      updateDropdown();
+      // Se estiver rodando offline, mostre data mesmo assim
+      document.getElementById('lastUpdate').innerText = nowStr();
+      guardAppsScript();
+    });
+  </script>
+</body>
+</html>
